@@ -12,6 +12,39 @@ import type { McpCatalogFormValues } from "./mcp-catalog-form.types";
 type McpCatalogApiData =
   archestraApiTypes.CreateInternalMcpCatalogItemData["body"];
 
+function parseArgumentsInput(argumentsInput: string | undefined): string[] {
+  const trimmedInput = argumentsInput?.trim();
+
+  if (!trimmedInput) {
+    return [];
+  }
+
+  try {
+    const parsed = JSON.parse(trimmedInput) as unknown;
+    const args =
+      Array.isArray(parsed) ||
+      (typeof parsed === "object" && parsed !== null && "args" in parsed)
+        ? Array.isArray(parsed)
+          ? parsed
+          : (parsed as { args?: unknown }).args
+        : undefined;
+
+    if (Array.isArray(args)) {
+      return args
+        .map(String)
+        .map((arg) => arg.trim())
+        .filter(Boolean);
+    }
+  } catch {
+    // Fall back to the historical one-argument-per-line format.
+  }
+
+  return trimmedInput
+    .split("\n")
+    .map((arg) => arg.trim())
+    .filter((arg) => arg.length > 0);
+}
+
 // Transform function to convert form values to API format
 export function transformFormToApiData(
   values: McpCatalogFormValues,
@@ -34,13 +67,9 @@ export function transformFormToApiData(
 
   // Handle local configuration
   if (values.serverType === "local" && values.localConfig) {
-    // Parse arguments string into array
-    const argumentsArray = values.localConfig.arguments
-      ? values.localConfig.arguments
-          .split("\n")
-          .map((arg) => arg.trim())
-          .filter((arg) => arg.length > 0)
-      : [];
+    // Parse arguments string into array. Supports both the historical
+    // one-argument-per-line format and catalog-style JSON arrays.
+    const argumentsArray = parseArgumentsInput(values.localConfig.arguments);
 
     data.localConfig = {
       command: values.localConfig.command || undefined,
